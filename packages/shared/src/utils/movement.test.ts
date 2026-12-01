@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { MOVEMENT_CONFIG } from "../constants/game-config";
 import {
+  DEFAULT_MAP_ID,
+  MAP_ZONE_CODES,
+  getMapCatalogEntry,
+  sampleMapZoneCodeAt,
+  sampleMapZoneLabelAt,
+} from "../constants/map-catalog";
+import {
   computeDesiredVelocity,
   lerpAngle,
   resolveCircleBoxCollisions,
@@ -50,6 +57,12 @@ describe("stepPosition", () => {
     expect(next.x).toBe(99.5);
     expect(next.z).toBe(-99.5);
   });
+
+  it("supports separate rectangular halfBoundX and halfBoundZ limits", () => {
+    const next = stepPosition({ x: 318, z: -450 }, { x: 10, z: -10 }, 1, 320, 453);
+    expect(next.x).toBe(320);
+    expect(next.z).toBe(-453);
+  });
 });
 
 describe("resolveCircleBoxCollisions", () => {
@@ -79,5 +92,38 @@ describe("lerpAngle", () => {
   it("takes the shortest path across the -PI / +PI wrap", () => {
     const result = lerpAngle(Math.PI - 0.1, -Math.PI + 0.1, 0.5);
     expect(Math.abs(Math.abs(result) - Math.PI)).toBeLessThan(0.01);
+  });
+});
+
+describe("map catalog and zone sampling", () => {
+  const sampleGrid = {
+    worldWidthM: 640,
+    worldDepthM: 900,
+    zoneGrid: {
+      cols: 2,
+      rows: 2,
+      rowsData: ["12", "30"],
+    },
+  };
+
+  it("resolves catalog entries and defaults to industrial-estate", () => {
+    expect(DEFAULT_MAP_ID).toBe("industrial-estate");
+    expect(getMapCatalogEntry("industrial-estate").dataPath).toBe(
+      "/content/maps/industrial-estate/map.data.json",
+    );
+    expect(getMapCatalogEntry("test-world").dataPath).toBeNull();
+  });
+
+  it("samples grass, asphalt road, paving block road, and empty lot zones accurately", () => {
+    expect(MOVEMENT_CONFIG.CHARACTER_HEIGHT_M).toBe(1.5);
+    expect(sampleMapZoneCodeAt(sampleGrid, -160, -225)).toBe(MAP_ZONE_CODES.GRASS);
+    expect(sampleMapZoneLabelAt(sampleGrid, -160, -225)).toBe("Grass");
+    expect(sampleMapZoneCodeAt(sampleGrid, 160, -225)).toBe(MAP_ZONE_CODES.ASPHALT_ROAD);
+    expect(sampleMapZoneLabelAt(sampleGrid, 160, -225)).toBe("Asphalt Road");
+    expect(sampleMapZoneCodeAt(sampleGrid, -160, 225)).toBe(MAP_ZONE_CODES.PAVING_ROAD);
+    expect(sampleMapZoneLabelAt(sampleGrid, -160, 225)).toBe("Paving Block Road");
+    expect(sampleMapZoneCodeAt(sampleGrid, 160, 225)).toBe(MAP_ZONE_CODES.EMPTY_LOT);
+    expect(sampleMapZoneLabelAt(sampleGrid, 160, 225)).toBe("Empty Lot");
+    expect(sampleMapZoneCodeAt(sampleGrid, 900, 900)).toBeNull();
   });
 });

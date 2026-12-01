@@ -1,0 +1,16 @@
+{
+  "id": "industrial-estate",
+  "name": "Industrial Estate (800m)",
+  "description": "800m south-to-north industrial estate masterplan scaled to 1.5m character height.",
+  "referencePersonHeightM": 1.5,
+  "referenceLongestSpanPx": 904,
+  "referenceLongestSpanM": 800,
+  "textureUpscaleFactor": 2,
+  "zoneGridDownsample": 4,
+  "spawnPixel": {
+    "x": 182,
+    "y": 918,
+    "yawDeg": 0
+  },
+  "boundaryMarginM": 4
+}

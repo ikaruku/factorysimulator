@@ -22,6 +22,10 @@ export const MOVEMENT_CONFIG = {
   MAX_FRAME_DELTA_SEC: 0.1,
   /** Character collision/boundary radius in meters. */
   CHARACTER_RADIUS_M: 0.45,
+  /** Calibrated character height in meters (1.5 m person : 800 m masterplan span). */
+  CHARACTER_HEIGHT_M: 1.5,
+  /** Unscaled height of the exported character GLB in meters before 1.5 m calibration. */
+  RAW_CHARACTER_GLB_HEIGHT_M: 1.68,
   /** Character facing turn rate in radians per second. */
   TURN_SPEED_RAD_PER_SEC: 12,
 } as const;
@@ -42,8 +46,8 @@ export const CAMERA_CONFIG = {
   FOV_DEG: 64,
   /** Near clipping plane in meters. */
   NEAR_PLANE_M: 0.1,
-  /** Far clipping plane in meters. */
-  FAR_PLANE_M: 350,
+  /** Far clipping plane in meters (covers full 800m+ masterplan maps and sky dome). */
+  FAR_PLANE_M: 1400,
   /** Orbit distance from the character target in meters. */
   DISTANCE_M: 3.2,
   /** Look target height above the character feet in meters. */

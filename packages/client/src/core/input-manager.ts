@@ -14,6 +14,7 @@ export interface InputSnapshot {
 export interface InputManagerCallbacks {
   onModeChange?: (mode: InputMode) => void;
   onToggleFps?: () => void;
+  onToggleMapDebug?: () => void;
   onPointerLockChange?: (locked: boolean) => void;
   onUserInteraction?: () => void;
 }
@@ -147,6 +148,11 @@ export class InputManager {
     if (event.code === "F3") {
       event.preventDefault();
       this.callbacks.onToggleFps?.();
+      return;
+    }
+    if (event.code === "F4") {
+      event.preventDefault();
+      this.callbacks.onToggleMapDebug?.();
       return;
     }
     if (event.code === "KeyL" && !event.repeat) {

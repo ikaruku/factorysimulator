@@ -55,15 +55,16 @@ export function computeDesiredVelocity(input: MovementInput): PlanarVector {
   };
 }
 
-/** Advances planar position by dt and clamps it inside [-halfBound, halfBound]. */
+/** Advances planar position by dt and clamps it inside [-halfBoundX, halfBoundX] x [-halfBoundZ, halfBoundZ]. */
 export function stepPosition(
   position: PlanarVector,
   velocity: PlanarVector,
   dt: number,
-  halfBound: number,
+  halfBoundX: number,
+  halfBoundZ: number = halfBoundX,
 ): PlanarVector {
-  const nextX = clamp(position.x + velocity.x * dt, -halfBound, halfBound);
-  const nextZ = clamp(position.z + velocity.z * dt, -halfBound, halfBound);
+  const nextX = clamp(position.x + velocity.x * dt, -halfBoundX, halfBoundX);
+  const nextZ = clamp(position.z + velocity.z * dt, -halfBoundZ, halfBoundZ);
   return { x: nextX, z: nextZ };
 }
 
@@ -75,7 +76,8 @@ export function resolveCircleBoxCollisions(
   position: PlanarVector,
   radius: number,
   boxes: readonly ColliderBox[],
-  halfBound: number,
+  halfBoundX: number,
+  halfBoundZ: number = halfBoundX,
 ): PlanarVector {
   let x = position.x;
   let z = position.z;
@@ -110,8 +112,8 @@ export function resolveCircleBoxCollisions(
   }
 
   return {
-    x: clamp(x, -halfBound, halfBound),
-    z: clamp(z, -halfBound, halfBound),
+    x: clamp(x, -halfBoundX, halfBoundX),
+    z: clamp(z, -halfBoundZ, halfBoundZ),
   };
 }
 

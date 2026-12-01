@@ -15,6 +15,9 @@
       <div id="hud">
         <div class="hud-top-left">
           <div id="status" class="hud-pill">Server: connecting...</div>
+          <div id="map-debug-pill" class="hud-pill hidden" style="margin-top: 6px">
+            Map Debug: --
+          </div>
         </div>
 
         <div class="hud-top-right">
@@ -36,6 +39,8 @@
         </div>
 
         <div id="settings-panel" class="settings-panel hidden" role="dialog" aria-label="Settings">
+          <div class="settings-title">World &amp; Map</div>
+          <button id="map-select-toggle" class="settings-action" type="button">Map</button>
           <div class="settings-title">Character &amp; Outfit</div>
           <button id="gender-toggle" class="settings-action" type="button">Gender</button>
           <button id="top-skin-toggle" class="settings-action" type="button">Top</button>

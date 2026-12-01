@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Game open world multiplayer bertema factory (Factory Simulator)",
+  "description": "Open-world 3D multiplayer factory simulator game",
   "engines": {
     "node": ">=20"
   },
@@ -14,7 +14,8 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "setup:blender": "node tools/asset-pipeline/ensure-blender.mjs",
-    "build:character": "node tools/character-builder/run-build.mjs"
+    "build:character": "node tools/character-builder/run-build.mjs",
+    "build:map": "node tools/map-builder/run-build.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

@@ -3,11 +3,11 @@ import {
   CAMERA_CONFIG,
   MOVEMENT_CONFIG,
   RENDER_CONFIG,
-  WORLD_CONFIG,
   computeDesiredVelocity,
   lerpAngle,
   resolveCircleBoxCollisions,
   stepPosition,
+  type MapId,
 } from "@factory-simulator/shared";
 import {
   CameraController,
@@ -27,7 +27,8 @@ import { SettingsPanel } from "./ui/settings-panel";
 import { setStatus } from "./ui/status";
 import { VirtualJoystick } from "./ui/virtual-joystick";
 import { OutlineComposer } from "./visuals/outline-composer";
-import { createTestWorld } from "./world/test-world";
+import { loadWorldByMapId } from "./world/map-loader";
+import { createTestWorld, type ActiveWorld } from "./world/test-world";
 
 function updateControlsHint(mode: InputMode, pointerLocked: boolean): void {
   const hint = document.getElementById("controls-hint");
@@ -37,8 +38,8 @@ function updateControlsHint(mode: InputMode, pointerLocked: boolean): void {
     return;
   }
   hint.textContent = pointerLocked
-    ? "WASD move · Shift run · Move mouse to look · Esc unlock"
-    : "WASD move · Shift run · Drag mouse or [L] camera · F3 FPS";
+    ? "WASD move · Shift run · Move mouse to look · Esc unlock · F4 map debug"
+    : "WASD move · Shift run · Drag mouse or [L] camera · F3 FPS · F4 map debug";
 }
 
 function updateMouseLockButton(mode: InputMode, pointerLocked: boolean): void {
@@ -69,17 +70,18 @@ function startWorldGame(): void {
   const container = document.getElementById("canvas-container");
   if (!container) return;
 
-  const { scene, colliders, sky } = createTestWorld();
-  const settingsPanel = new SettingsPanel({
-    onOutlinesChange: (enabled) => {
-      composer?.setOutlinesEnabled(enabled);
-    },
-    onCharacterLoadoutChange: (nextLoadout) => {
-      void character.setLoadout(nextLoadout);
-    },
-  });
-  const character = new CharacterAvatar(settingsPanel.getCharacterLoadout());
-  scene.add(character.group);
+  const debugPill = document.getElementById("map-debug-pill");
+  let activeWorld: ActiveWorld = createTestWorld();
+  let mapDebugEnabled = false;
+  let mapLoadSeq = 0;
+
+  let playerX = activeWorld.spawnPoint.x;
+  let playerZ = activeWorld.spawnPoint.z;
+  let facingYaw = activeWorld.spawnPoint.yawRad;
+  let currentSpeedRatio = 0;
+  let currentIsRunning = false;
+  let manualCameraCooldownSec = 0;
+  let returningToDefaultFromMouseLook = false;
 
   const aspect = (container.clientWidth || window.innerWidth) / Math.max(window.innerHeight, 1);
   const cameraController = new CameraController(aspect);
@@ -90,30 +92,69 @@ function startWorldGame(): void {
     composer?.resize(dims.width, dims.height, dims.pixelRatio);
   });
 
-  composer = new OutlineComposer(worldRenderer.renderer, scene, cameraController.camera);
-  const initialDims = worldRenderer.getDimensions();
-  composer.resize(initialDims.width, initialDims.height, initialDims.pixelRatio);
-  composer.setOutlinesEnabled(settingsPanel.isOutlinesEnabled());
+  const rebuildComposer = (outlinesEnabled: boolean): void => {
+    composer = new OutlineComposer(
+      worldRenderer.renderer,
+      activeWorld.scene,
+      cameraController.camera,
+    );
+    const dims = worldRenderer.getDimensions();
+    composer.resize(dims.width, dims.height, dims.pixelRatio);
+    composer.setOutlinesEnabled(outlinesEnabled);
+  };
+
+  const applyMapId = async (mapId: MapId): Promise<void> => {
+    const seq = ++mapLoadSeq;
+    try {
+      const nextWorld = await loadWorldByMapId(mapId);
+      if (seq !== mapLoadSeq) return;
+      activeWorld = nextWorld;
+      activeWorld.scene.add(character.group);
+      activeWorld.setDebugVisible(mapDebugEnabled);
+
+      playerX = activeWorld.spawnPoint.x;
+      playerZ = activeWorld.spawnPoint.z;
+      facingYaw = activeWorld.spawnPoint.yawRad;
+      character.group.position.set(playerX, 0, playerZ);
+      character.group.rotation.y = facingYaw;
+      activeWorld.updateSunFollow(playerX, playerZ);
+
+      rebuildComposer(settingsPanel.isOutlinesEnabled());
+    } catch (error) {
+      console.error("[main] Failed to load selected map:", error);
+    }
+  };
+
+  const settingsPanel = new SettingsPanel({
+    onOutlinesChange: (enabled) => {
+      composer?.setOutlinesEnabled(enabled);
+    },
+    onCharacterLoadoutChange: (nextLoadout) => {
+      void character.setLoadout(nextLoadout);
+    },
+    onMapChange: (nextMapId) => {
+      void applyMapId(nextMapId);
+    },
+  });
+
+  const character = new CharacterAvatar(settingsPanel.getCharacterLoadout());
+  activeWorld.scene.add(character.group);
+  rebuildComposer(settingsPanel.isOutlinesEnabled());
+  void applyMapId(settingsPanel.getSelectedMapId());
 
   const fpsCounter = new FpsCounter();
   const wakeLock = new ScreenWakeLock();
 
-  let playerX = 0;
-  let playerZ = 0;
-  let facingYaw = 0;
-  let currentSpeedRatio = 0;
-  let currentIsRunning = false;
-  let manualCameraCooldownSec = 0;
-  let returningToDefaultFromMouseLook = false;
-
-  const halfBound =
-    WORLD_CONFIG.TEST_FLOOR_SIZE_M / 2 -
-    MOVEMENT_CONFIG.CHARACTER_RADIUS_M -
-    WORLD_CONFIG.BOUNDARY_MARGIN_M;
+  const toggleMapDebug = (): void => {
+    mapDebugEnabled = !mapDebugEnabled;
+    activeWorld.setDebugVisible(mapDebugEnabled);
+    debugPill?.classList.toggle("hidden", !mapDebugEnabled);
+  };
 
   const joystickRef: { instance: VirtualJoystick | null } = { instance: null };
   const inputManager = new InputManager(container, {
     onToggleFps: fpsCounter.toggle,
+    onToggleMapDebug: toggleMapDebug,
     onUserInteraction: () => wakeLock.request(),
     onPointerLockChange: (locked) => {
       if (locked) {
@@ -162,13 +203,21 @@ function startWorldGame(): void {
           run: input.run,
         });
 
-        const stepped = stepPosition({ x: playerX, z: playerZ }, velocity, dt, halfBound);
-        const nextPos = resolveCircleBoxCollisions(
+        const stepped = stepPosition(
+          { x: playerX, z: playerZ },
+          velocity,
+          dt,
+          activeWorld.halfBoundX,
+          activeWorld.halfBoundZ,
+        );
+        const collided = resolveCircleBoxCollisions(
           stepped,
           MOVEMENT_CONFIG.CHARACTER_RADIUS_M,
-          colliders,
-          halfBound,
+          activeWorld.colliders,
+          activeWorld.halfBoundX,
+          activeWorld.halfBoundZ,
         );
+        const nextPos = activeWorld.constrainToSite({ x: playerX, z: playerZ }, collided);
         playerX = nextPos.x;
         playerZ = nextPos.z;
 
@@ -177,7 +226,6 @@ function startWorldGame(): void {
         currentIsRunning = input.run && speed > 0.1;
 
         if (speed > 0.05) {
-          // Character local forward is -Z, so atan2(-vx, -vz) aligns -Z with velocity.
           const targetYaw = Math.atan2(-velocity.x, -velocity.z);
           facingYaw = lerpAngle(facingYaw, targetYaw, MOVEMENT_CONFIG.TURN_SPEED_RAD_PER_SEC * dt);
         }
@@ -215,11 +263,16 @@ function startWorldGame(): void {
 
         character.group.position.set(playerX, 0, playerZ);
         character.group.rotation.y = facingYaw;
+        activeWorld.updateSunFollow(playerX, playerZ);
       },
       onRender: (dt) => {
-        sky.update(dt);
+        activeWorld.sky.update(dt);
         character.updateAnimation(currentSpeedRatio, currentIsRunning, dt);
         cameraController.update(playerX, 0, playerZ);
+        if (mapDebugEnabled && debugPill) {
+          const zoneLabel = activeWorld.getZoneLabelAt(playerX, playerZ);
+          debugPill.textContent = `${activeWorld.mapLabel} · Pos: (${playerX.toFixed(1)}m, ${playerZ.toFixed(1)}m) · Zone: ${zoneLabel}`;
+        }
         composer?.render();
       },
       onFpsSample: (fps) => {

@@ -2,23 +2,51 @@ import {
   BAG_SKIN_OPTIONS,
   BOTTOM_SKIN_OPTIONS,
   DEFAULT_CHARACTER_LOADOUTS,
+  DEFAULT_MAP_ID,
+  MAP_CATALOG,
   SHOES_SKIN_OPTIONS,
   TOP_SKIN_OPTIONS,
   getDefaultLoadoutForGender,
+  getMapCatalogEntry,
   type BagSkinId,
   type BottomSkinId,
   type CharacterGender,
   type CharacterLoadout,
+  type MapId,
   type ShoesSkinId,
   type TopSkinId,
 } from "@factory-simulator/shared";
 
 const STORAGE_KEY_OUTLINES = "factory-simulator:outlines-enabled";
 const STORAGE_KEY_CHARACTER_LOADOUT = "factory-simulator:character-loadout";
+const STORAGE_KEY_SELECTED_MAP = "factory-simulator:selected-map-id";
 
 export interface SettingsCallbacks {
   onOutlinesChange: (enabled: boolean) => void;
   onCharacterLoadoutChange?: (loadout: CharacterLoadout) => void;
+  onMapChange?: (mapId: MapId) => void;
+}
+
+/** Reads saved map ID preference (defaults to `"industrial-estate"`). */
+export function loadSelectedMapPreference(): MapId {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_SELECTED_MAP);
+    if (saved && MAP_CATALOG.some((m) => m.id === saved)) {
+      return saved as MapId;
+    }
+    return DEFAULT_MAP_ID;
+  } catch {
+    return DEFAULT_MAP_ID;
+  }
+}
+
+/** Saves selected map ID preference to localStorage. */
+export function saveSelectedMapPreference(mapId: MapId): void {
+  try {
+    localStorage.setItem(STORAGE_KEY_SELECTED_MAP, mapId);
+  } catch {
+    // Ignore storage errors in restricted browsing modes.
+  }
 }
 
 /** Reads saved outline preference (defaults to true). */
@@ -80,6 +108,7 @@ export function saveCharacterLoadoutPreference(loadout: CharacterLoadout): void 
 export class SettingsPanel {
   private readonly toggleBtn: HTMLElement | null;
   private readonly panel: HTMLElement | null;
+  private readonly mapBtn: HTMLElement | null;
   private readonly outlinesBtn: HTMLElement | null;
   private readonly genderBtn: HTMLElement | null;
   private readonly topBtn: HTMLElement | null;
@@ -88,10 +117,12 @@ export class SettingsPanel {
   private readonly bagBtn: HTMLElement | null;
   private outlinesEnabled: boolean;
   private loadout: CharacterLoadout;
+  private selectedMapId: MapId;
 
   constructor(private readonly callbacks: SettingsCallbacks) {
     this.toggleBtn = document.getElementById("settings-toggle");
     this.panel = document.getElementById("settings-panel");
+    this.mapBtn = document.getElementById("map-select-toggle");
     this.outlinesBtn = document.getElementById("outlines-toggle");
     this.genderBtn = document.getElementById("gender-toggle");
     this.topBtn = document.getElementById("top-skin-toggle");
@@ -101,9 +132,11 @@ export class SettingsPanel {
 
     this.outlinesEnabled = loadOutlinesPreference();
     this.loadout = loadCharacterLoadoutPreference();
+    this.selectedMapId = loadSelectedMapPreference();
     this.syncUi();
 
     this.toggleBtn?.addEventListener("click", this.togglePanel);
+    this.mapBtn?.addEventListener("click", this.cycleMap);
     this.outlinesBtn?.addEventListener("click", this.toggleOutlines);
     this.genderBtn?.addEventListener("click", this.cycleGender);
     this.topBtn?.addEventListener("click", this.cycleTopSkin);
@@ -120,8 +153,13 @@ export class SettingsPanel {
     return { ...this.loadout };
   }
 
+  getSelectedMapId(): MapId {
+    return this.selectedMapId;
+  }
+
   dispose(): void {
     this.toggleBtn?.removeEventListener("click", this.togglePanel);
+    this.mapBtn?.removeEventListener("click", this.cycleMap);
     this.outlinesBtn?.removeEventListener("click", this.toggleOutlines);
     this.genderBtn?.removeEventListener("click", this.cycleGender);
     this.topBtn?.removeEventListener("click", this.cycleTopSkin);
@@ -132,6 +170,16 @@ export class SettingsPanel {
 
   private readonly togglePanel = (): void => {
     this.panel?.classList.toggle("hidden");
+  };
+
+  private readonly cycleMap = (): void => {
+    const idx = MAP_CATALOG.findIndex((m) => m.id === this.selectedMapId);
+    const next = MAP_CATALOG[(idx + 1) % MAP_CATALOG.length];
+    if (!next) return;
+    this.selectedMapId = next.id;
+    saveSelectedMapPreference(this.selectedMapId);
+    this.syncUi();
+    this.callbacks.onMapChange?.(this.selectedMapId);
   };
 
   private readonly toggleOutlines = (): void => {
@@ -186,6 +234,10 @@ export class SettingsPanel {
   }
 
   private syncUi(): void {
+    if (this.mapBtn) {
+      const entry = getMapCatalogEntry(this.selectedMapId);
+      this.mapBtn.textContent = `Map: ${entry.label}`;
+    }
     if (this.outlinesBtn) {
       this.outlinesBtn.textContent = this.outlinesEnabled ? "Outlines: ON" : "Outlines: OFF";
       this.outlinesBtn.setAttribute("aria-pressed", String(this.outlinesEnabled));

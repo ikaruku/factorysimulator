@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "description": "Stage 2A Phase 1 color rules for Industrial Estate Masterplan (800m).",
+  "zones": [
+    {
+      "id": "grass",
+      "code": 1,
+      "label": "Grass",
+      "walkable": true,
+      "displayHex": "#78B856",
+      "accentHex": "#6CAE4C",
+      "hsvRules": [
+        {
+          "comment": "Green grass areas",
+          "hueDeg": [75, 156],
+          "minSaturation": 0.18,
+          "valueRange": [0.22, 0.94]
+        }
+      ]
+    },
+    {
+      "id": "asphalt_road",
+      "code": 2,
+      "label": "Asphalt Road",
+      "walkable": true,
+      "displayHex": "#5A626A",
+      "accentHex": "#505860",
+      "hsvRules": [
+        {
+          "comment": "Light blue (cyan) road corridor",
+          "hueDeg": [156, 205],
+          "minSaturation": 0.2,
+          "valueRange": [0.22, 0.96]
+        },
+        {
+          "comment": "Dark blue main road / yard",
+          "hueDeg": [205, 265],
+          "minSaturation": 0.2,
+          "valueRange": [0.18, 0.95]
+        },
+        {
+          "comment": "Pink / magenta road network (upper hue wrap)",
+          "hueDeg": [265, 360],
+          "minSaturation": 0.2,
+          "valueRange": [0.22, 0.96]
+        },
+        {
+          "comment": "Pink / red-magenta road network (lower hue wrap)",
+          "hueDeg": [0, 14],
+          "minSaturation": 0.24,
+          "valueRange": [0.25, 0.96]
+        },
+        {
+          "comment": "Yellow & warm-amber internal/eastern road corridors",
+          "hueDeg": [33, 75],
+          "minSaturation": 0.22,
+          "valueRange": [0.38, 0.98]
+        }
+      ]
+    },
+    {
+      "id": "paving_road",
+      "code": 3,
+      "label": "Paving Block Road",
+      "walkable": true,
+      "pattern": "paving_block",
+      "displayHex": "#A07A5E",
+      "accentHex": "#8E6A50",
+      "mortarHex": "#584234",
+      "hsvRules": [
+        {
+          "comment": "Brown paving block area at south entrance plaza",
+          "hueDeg": [14, 33],
+          "minSaturation": 0.22,
+          "valueRange": [0.28, 0.88]
+        }
+      ]
+    }
+  ],
+  "fallbackZone": {
+    "id": "empty_lot",
+    "code": 0,
+    "label": "Empty Lot",
+    "walkable": true,
+    "interiorHex": "#D6DCD2",
+    "exteriorHex": "#B8C4B0"
+  }
+}

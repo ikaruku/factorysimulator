@@ -78,6 +78,9 @@ export function rebindSkinnedMeshByBoneName(
   donorMesh.bind(nextSkeleton, donorMesh.bindMatrix);
 }
 
+const CHARACTER_SCALE =
+  MOVEMENT_CONFIG.CHARACTER_HEIGHT_M / MOVEMENT_CONFIG.RAW_CHARACTER_GLB_HEIGHT_M;
+
 const SLOT_NODE_BY_KEY = {
   top: CHARACTER_MESH_SLOTS.TOP,
   bottom: CHARACTER_MESH_SLOTS.BOTTOM,
@@ -104,6 +107,7 @@ export class CharacterAvatar {
   private loadSequence = 0;
 
   constructor(initial?: CharacterLoadout | CharacterGender | string) {
+    this.visualRoot.scale.setScalar(CHARACTER_SCALE);
     this.group.add(this.visualRoot);
     if (typeof initial === "object" && initial !== null) {
       this.loadout = { ...initial };
